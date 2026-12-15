@@ -29,45 +29,21 @@ The menu bar icon shows a flame during peak hours and a moon during off-peak. Cl
 
 The app bundle contains both `PeakSeekApp` and the `peakseek` CLI, so a single cask installs the menu bar app and links the CLI.
 
-1. Create a public GitHub repo (defaults assume `jctosta/peakseek`; edit the URL/homepage in `homebrew/Casks/peakseek.rb` if yours differs).
-2. Build the universal zip and refresh the cask:
-
-   ```sh
-   ./scripts/release.sh 0.1.0
-   ```
-
-   This writes `build/PeakSeek-0.1.0.zip`, prints its SHA-256, and updates `version`/`sha256` in `homebrew/Casks/peakseek.rb`.
-3. Publish the GitHub release with the zip:
-
-   ```sh
-   gh release create v0.1.0 build/PeakSeek-0.1.0.zip --generate-notes
-   ```
-4. Create a tap repo named `homebrew-peakseek` containing `Casks/peakseek.rb` (copy this repo's `homebrew/Casks/peakseek.rb`), then users install with:
-
-   ```sh
-   brew install --cask jctosta/peakseek/peakseek
-   ```
-
-### Signing and notarization
-
-`build-app.sh` signs the embedded CLI then the app bundle (hardened runtime + timestamp) when `CODESIGN_IDENTITY` is set. `release.sh` also notarizes and staples when `NOTARY_PROFILE` is set:
-
 ```sh
-# One-time: install a "Developer ID Application" certificate, then store credentials
-xcrun notarytool store-credentials "peakseek-notary" \
-  --apple-id "you@example.com" --team-id "TEAMID" --password "app-specific-password"
-
-# Notarized release
+# Notarized release (needs Developer ID cert + stored notarytool profile)
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 NOTARY_PROFILE="peakseek-notary" \
 ./scripts/release.sh 0.1.0
+
+# Unsigned local release
+./scripts/release.sh 0.1.0
+
+gh release create v0.1.0 build/PeakSeek-0.1.0.zip --generate-notes
 ```
 
-Flow when both are set: build -> sign CLI and app -> zip -> `notarytool submit --wait` -> `stapler staple`/`validate` -> re-zip -> `spctl --assess` -> update cask SHA-256. Without those variables the scripts still produce an unsigned local build and zip.
+Users install from the tap with `brew install --cask jctosta/peakseek/peakseek`.
 
-Notes:
-- Unsigned/unnotarized artifacts require right-click → Open (or removing the quarantine attribute) on other Macs. Locally built apps are unaffected.
-- `UNIVERSAL=1` is the default for `release.sh` (arm64 + x86_64); set `UNIVERSAL=0` for a host-only build. `build-app.sh` accepts `VERSION`, `UNIVERSAL` and `CODESIGN_IDENTITY` directly.
+See [docs/release.md](docs/release.md) for the full release, signing, and notarization guide, including one-time certificate setup, the manual step-by-step commands, verification, and troubleshooting.
 
 ## Holiday data
 
