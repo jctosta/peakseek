@@ -28,7 +28,13 @@ Exit code is `0` for off-peak and `1` for peak. Missing holiday data for a year 
 
 ### Linux
 
-The CLI also builds on Linux with Swift 6 (the menu bar app is macOS only). The holiday data is compiled in, so the binary runs on its own:
+The CLI also runs on Linux (the menu bar app is macOS only). Releases ship static x86_64 and aarch64 binaries with no dependencies. Install with Homebrew on Linux:
+
+```sh
+brew install jctosta/peakseek/peakseek
+```
+
+Or download `peakseek-<version>-linux-<arch>.tar.gz` from [Releases](https://github.com/jctosta/peakseek/releases) and put `peakseek` on your `PATH`. Local times need the system time zone database (the `tzdata` package), which desktop and server distributions include. In a minimal container image without it, a named `TZ` such as `Asia/Tokyo` crashes Foundation, so install `tzdata` or leave `TZ` unset. To build from source with Swift 6:
 
 ```sh
 swift build -c release --product peakseek
@@ -67,7 +73,7 @@ NOTARY_PROFILE="peakseek-notary" \
 gh release create v0.1.0 build/PeakSeek-0.1.0.zip --generate-notes
 ```
 
-Users install from the tap with `brew install --cask jctosta/peakseek/peakseek`.
+Users install from the tap with `brew install --cask jctosta/peakseek/peakseek` on macOS, or `brew install jctosta/peakseek/peakseek` (a formula with the static binaries) on Linux.
 
 See [docs/release.md](docs/release.md) for the full release, signing, and notarization guide, including one-time certificate setup, the manual step-by-step commands, verification, and troubleshooting.
 

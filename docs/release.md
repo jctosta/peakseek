@@ -2,6 +2,8 @@
 
 PeakSeek is distributed as a zip of `PeakSeek.app` attached to a GitHub Release, installed through a Homebrew cask from a tap repo. The app bundle contains both `PeakSeekApp` (menu bar app) and `peakseek` (CLI), so one cask installs the app and links the CLI.
 
+The same release carries static Linux builds of the CLI (`peakseek-<version>-linux-x86_64.tar.gz` and `-aarch64`), installed through a Homebrew formula in the same tap. `scripts/build-linux.sh` builds them with the Swift Static Linux SDK (musl) inside a Swift container, using Apple's `container` CLI or Docker, so they run on any distribution without a Swift runtime.
+
 ## Overview
 
 ```mermaid
@@ -13,11 +15,12 @@ flowchart LR
     D --> E{"NOTARY_PROFILE set?"}
     E -- no --> H[signed zip]
     E -- yes --> F["zip, notarytool submit, staple, re-zip"]
-    F --> I[update cask sha256]
-    G --> I
-    H --> I
+    F --> L["build-linux.sh (container)"]
+    G --> L
+    H --> L
+    L --> I[update cask and formula sha256]
     I --> J[gh release create]
-    J --> K[copy cask to homebrew-peakseek tap]
+    J --> K[copy cask and formula to homebrew-peakseek tap]
 ```
 
 ## Release checklist
@@ -30,6 +33,7 @@ Before building:
 - [ ] The rule on DeepSeek's [pricing page](https://api-docs.deepseek.com/quick_start/pricing) still says 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays. If it changed, update `PeakSeekEngine` and the README first.
 - [ ] Holiday data covers next year. The State Council publishes it around November: `./scripts/update-holidays.sh <next year>`, then commit `data/holidays/` and the regenerated `Sources/PeakSeekCore/BundledHolidays.swift`.
 - [ ] The Developer ID certificate is still valid: `security find-identity -v -p codesigning`.
+- [ ] The container runtime works for the Linux build: `container system start` (or Docker is running).
 
 Build and notarize:
 
@@ -37,17 +41,18 @@ Build and notarize:
 - [ ] The output shows `status: Accepted` and `source=Notarized Developer ID`.
 - [ ] `syspolicy_check distribution build/PeakSeek.app` reports the app is ready for distribution.
 - [ ] `build/PeakSeek.app/Contents/MacOS/peakseek --version` prints `peakseek X.Y.Z`.
+- [ ] The Linux binary runs on a distribution without Swift: `container run --rm --volume "$PWD/build:/b" ubuntu:24.04 sh -c 'tar -xzf /b/peakseek-X.Y.Z-linux-aarch64.tar.gz -C /tmp && /tmp/peakseek-X.Y.Z-linux-aarch64/peakseek --version'` prints `peakseek X.Y.Z`.
 
 Publish:
 
-- [ ] Commit the version stamp (`Sources/PeakSeekCore/Version.swift`) and the cask change (`homebrew/Casks/peakseek.rb`) as "Release X.Y.Z" and push.
-- [ ] `gh release create vX.Y.Z build/PeakSeek-X.Y.Z.zip --title "PeakSeek X.Y.Z" --generate-notes`
-- [ ] The uploaded zip matches the cask: `gh release download vX.Y.Z -D "$(mktemp -d)"`, then compare `shasum -a 256` with the cask's `sha256`.
-- [ ] Copy `homebrew/Casks/peakseek.rb` to `Casks/peakseek.rb` in the `jctosta/homebrew-peakseek` tap, commit as "Update PeakSeek to X.Y.Z" and push.
+- [ ] Commit the version stamp (`Sources/PeakSeekCore/Version.swift`), the cask (`homebrew/Casks/peakseek.rb`) and the formula (`homebrew/Formula/peakseek.rb`) as "Release X.Y.Z" and push.
+- [ ] `gh release create vX.Y.Z build/PeakSeek-X.Y.Z.zip build/peakseek-X.Y.Z-linux-x86_64.tar.gz build/peakseek-X.Y.Z-linux-aarch64.tar.gz --title "PeakSeek X.Y.Z" --generate-notes`
+- [ ] The uploaded files match the cask and formula: `gh release download vX.Y.Z -D "$(mktemp -d)"`, then compare `shasum -a 256` with each `sha256`.
+- [ ] Copy `homebrew/Casks/peakseek.rb` to `Casks/peakseek.rb` and `homebrew/Formula/peakseek.rb` to `Formula/peakseek.rb` in the `jctosta/homebrew-peakseek` tap, commit as "Update PeakSeek to X.Y.Z" and push.
 
 Verify as a user:
 
-- [ ] `brew update && brew audit --cask --strict jctosta/peakseek/peakseek` passes.
+- [ ] `brew update && brew audit --cask --strict jctosta/peakseek/peakseek` and `brew audit --formula --strict jctosta/peakseek/peakseek` pass.
 - [ ] `brew upgrade --cask peakseek` (or `brew install --cask jctosta/peakseek/peakseek`) works, and `peakseek --version` prints `X.Y.Z`.
 - [ ] The installed app opens without a Gatekeeper warning beyond the usual first-launch confirmation, and the menu bar icon matches the current status.
 
@@ -57,7 +62,8 @@ Verify as a user:
 - `gh` CLI authenticated for publishing releases.
 - A public GitHub repository; defaults assume `jctosta/peakseek`. Edit the `url` and `homepage` in `homebrew/Casks/peakseek.rb` if your repo differs.
 - For notarized releases: an Apple Developer Program membership and a `Developer ID Application` certificate.
-- For installing the cask: a separate tap repository named `homebrew-peakseek` containing `Casks/peakseek.rb`.
+- For the Linux builds: Apple's `container` CLI (`container system start`) or Docker. The first run downloads the Swift image and the Static Linux SDK, and caches the SDK in `~/Library/Caches/peakseek/swiftpm`.
+- For installing: a separate tap repository named `homebrew-peakseek` containing `Casks/peakseek.rb` and `Formula/peakseek.rb`.
 
 ## One-time signing setup
 
@@ -167,17 +173,20 @@ The automated script performs these steps; use them when debugging or running pi
 ## Publishing
 
 1. Run the release script for the version, with signing and notarization variables when available.
-2. Publish the GitHub Release with the final zip:
+2. Publish the GitHub Release with the final zip and the Linux tarballs:
 
    ```sh
-   gh release create v0.1.0 build/PeakSeek-0.1.0.zip --generate-notes
+   gh release create v0.1.0 build/PeakSeek-0.1.0.zip \
+     build/peakseek-0.1.0-linux-x86_64.tar.gz build/peakseek-0.1.0-linux-aarch64.tar.gz \
+     --generate-notes
    ```
 
-3. Copy `homebrew/Casks/peakseek.rb` into the `homebrew-peakseek` tap repository under `Casks/peakseek.rb` and push it.
+3. Copy `homebrew/Casks/peakseek.rb` and `homebrew/Formula/peakseek.rb` into the `homebrew-peakseek` tap repository under `Casks/` and `Formula/` and push them.
 4. Verify installation instructions for users:
 
    ```sh
-   brew install --cask jctosta/peakseek/peakseek
+   brew install --cask jctosta/peakseek/peakseek   # macOS
+   brew install jctosta/peakseek/peakseek          # Linux
    ```
 
 ## Notes

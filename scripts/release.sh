@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build a distributable zip of PeakSeek.app, print its sha256, and refresh the Homebrew cask.
+# Build a distributable zip of PeakSeek.app and static Linux CLI tarballs, then refresh
+# the Homebrew cask (macOS) and formula (Linux) with the new version and checksums.
+# The Linux build runs in a container (see scripts/build-linux.sh).
 # Usage: scripts/release.sh <version>       (e.g. scripts/release.sh 0.1.0)
 #
 # Environment:
@@ -57,6 +59,8 @@ if [ -n "${NOTARY_PROFILE:-}" ]; then
     spctl --assess --type execute --verbose=4 "${app_dir}"
 fi
 
+"${script_dir}/build-linux.sh"
+
 sha="$(shasum -a 256 "${zip_path}" | awk '{print $1}')"
 
 cask_path="${repo_dir}/homebrew/Casks/peakseek.rb"
@@ -65,11 +69,25 @@ if [ -f "${cask_path}" ]; then
     sed -i '' -E "s/sha256 \"[^\"]+\"/sha256 \"${sha}\"/" "${cask_path}"
 fi
 
-echo "Artifact: ${zip_path}"
-echo "SHA-256:  ${sha}"
+linux_x86="${repo_dir}/build/peakseek-${version}-linux-x86_64.tar.gz"
+linux_arm="${repo_dir}/build/peakseek-${version}-linux-aarch64.tar.gz"
+sha_x86="$(shasum -a 256 "${linux_x86}" | awk '{print $1}')"
+sha_arm="$(shasum -a 256 "${linux_arm}" | awk '{print $1}')"
+
+formula_path="${repo_dir}/homebrew/Formula/peakseek.rb"
+sed -i '' -E "s/version \"[^\"]+\"/version \"${version}\"/" "${formula_path}"
+# The formula picks the tarball with `if Hardware::CPU.arm? ... else ... end`.
+sed -i '' -E "/Hardware::CPU.arm\?/,/else/ s/sha256 \"[^\"]+\"/sha256 \"${sha_arm}\"/" "${formula_path}"
+sed -i '' -E "/^  else/,/^  end/ s/sha256 \"[^\"]+\"/sha256 \"${sha_x86}\"/" "${formula_path}"
+
+echo "Artifacts:"
+echo "  ${zip_path}  ${sha}"
+echo "  ${linux_x86}  ${sha_x86}"
+echo "  ${linux_arm}  ${sha_arm}"
 if [ -f "${cask_path}" ]; then
     echo "Updated:  ${cask_path}"
 fi
+echo "Updated:  ${formula_path}"
 if [ -z "${CODESIGN_IDENTITY:-}" ]; then
     echo "Note: ad hoc signed build. Set CODESIGN_IDENTITY and NOTARY_PROFILE for notarized releases."
 elif [ -z "${NOTARY_PROFILE:-}" ]; then
@@ -77,5 +95,5 @@ elif [ -z "${NOTARY_PROFILE:-}" ]; then
 fi
 echo
 echo "Next steps:"
-echo "  gh release create v${version} '${zip_path}' --generate-notes"
-echo "  Copy homebrew/Casks/peakseek.rb into your homebrew-peakseek tap repo and push."
+echo "  gh release create v${version} '${zip_path}' '${linux_x86}' '${linux_arm}' --generate-notes"
+echo "  Copy homebrew/Casks/peakseek.rb and homebrew/Formula/peakseek.rb into your homebrew-peakseek tap repo and push."
