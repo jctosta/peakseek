@@ -75,7 +75,8 @@ sha_x86="$(shasum -a 256 "${linux_x86}" | awk '{print $1}')"
 sha_arm="$(shasum -a 256 "${linux_arm}" | awk '{print $1}')"
 
 formula_path="${repo_dir}/homebrew/Formula/peakseek.rb"
-sed -i '' -E "s/version \"[^\"]+\"/version \"${version}\"/" "${formula_path}"
+# Homebrew reads the formula's version from the URL, so the URLs carry it.
+sed -i '' -E "s#download/v[^/]+/peakseek-[^/]+-linux-#download/v${version}/peakseek-${version}-linux-#" "${formula_path}"
 # The formula picks the tarball with `if Hardware::CPU.arm? ... else ... end`.
 sed -i '' -E "/Hardware::CPU.arm\?/,/else/ s/sha256 \"[^\"]+\"/sha256 \"${sha_arm}\"/" "${formula_path}"
 sed -i '' -E "/^  else/,/^  end/ s/sha256 \"[^\"]+\"/sha256 \"${sha_x86}\"/" "${formula_path}"
