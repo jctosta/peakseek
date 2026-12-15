@@ -71,8 +71,8 @@ public struct HolidayCalendar: Sendable {
         knownYears.contains(year)
     }
 
-    /// Returns the holiday name for a UTC `yyyy-MM-dd` key, or nil if it is not an off day.
-    public func holidayName(onUTCDateKey key: String) -> String? {
+    /// Returns the holiday name for a China Standard Time `yyyy-MM-dd` key, or nil if it is not an off day.
+    public func holidayName(onChinaDateKey key: String) -> String? {
         offDays[key]
     }
 

@@ -71,7 +71,7 @@ public struct PeakSeekEngine: Sendable {
             window = OffPeakWindow(start: start, end: end)
         }
 
-        let holidayName = holidays.holidayName(onUTCDateKey: dayKey(date))
+        let holidayName = holidays.holidayName(onChinaDateKey: chinaDayKey(date))
 
         return Evaluation(
             status: current,
@@ -96,7 +96,9 @@ public struct PeakSeekEngine: Sendable {
         if weekday == 1 || weekday == 7 {
             return .offPeak
         }
-        if holidays.holidayName(onUTCDateKey: dayKey(date)) != nil {
+        // Peak hours are 09:00-18:00 in China, so they never straddle a China
+        // midnight and the UTC weekday above always matches the China date here.
+        if holidays.holidayName(onChinaDateKey: chinaDayKey(date)) != nil {
             return .offPeak
         }
 
@@ -107,8 +109,9 @@ public struct PeakSeekEngine: Sendable {
         return .offPeak
     }
 
-    private func dayKey(_ date: Date) -> String {
-        let components = Self.utcCalendar.dateComponents([.year, .month, .day], from: date)
+    /// `yyyy-MM-dd` in China Standard Time, the calendar holiday-cn dates use.
+    private func chinaDayKey(_ date: Date) -> String {
+        let components = Self.chinaCalendar.dateComponents([.year, .month, .day], from: date)
         return String(
             format: "%04d-%02d-%02d",
             components.year ?? 0,
@@ -160,6 +163,13 @@ public struct PeakSeekEngine: Sendable {
     private static let utcCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        return calendar
+    }()
+
+    private static let chinaCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        // China has used fixed UTC+8 with no daylight saving since 1991.
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
         return calendar
     }()
 }

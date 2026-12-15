@@ -101,6 +101,20 @@ struct HolidayTests {
         #expect(result.nextChange == utcDate("2026-02-24T01:00:00Z"))
     }
 
+    @Test func holidayNameStartsAtChinaMidnight() {
+        // 16:00 UTC on Feb 14 is 00:00 on Feb 15 in China, the first holiday day.
+        let result = engine.evaluate(at: utcDate("2026-02-14T16:00:00Z"))
+
+        #expect(result.holidayName == "春节")
+    }
+
+    @Test func holidayNameEndsAtChinaMidnight() {
+        // 16:00 UTC on Feb 23 is 00:00 on Feb 24 in China, the first workday after.
+        let result = engine.evaluate(at: utcDate("2026-02-23T16:00:00Z"))
+
+        #expect(result.holidayName == nil)
+    }
+
     @Test func makeUpWorkdaySaturdayRemainsOffPeak() {
         // 2026-02-14 is a Saturday and an official make-up workday (isOffDay: false).
         let now = utcDate("2026-02-14T08:00:00Z")
@@ -133,8 +147,8 @@ struct BundledHolidayDataTests {
     @Test func bundledCalendarLoadsRealSchedule() {
         // 2026 is in the past, so refreshing the vendored data never changes this.
         let bundled = HolidayCalendar.bundled()
-        #expect(bundled.holidayName(onUTCDateKey: "2026-02-17") == "春节")
-        #expect(bundled.holidayName(onUTCDateKey: "2026-02-14") == nil)
+        #expect(bundled.holidayName(onChinaDateKey: "2026-02-17") == "春节")
+        #expect(bundled.holidayName(onChinaDateKey: "2026-02-14") == nil)
     }
 }
 
