@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build PeakSeek.app (menu bar app + bundled peakseek CLI, no Dock icon) into build/PeakSeek.app.
+# The version comes from peakSeekVersion in Sources/PeakSeekCore/Version.swift.
 # Environment:
-#   VERSION=0.1.0     CFBundleShortVersionString to embed (leading "v" stripped)
 #   UNIVERSAL=1       build a universal arm64 + x86_64 binary (default: host arch only)
 #   CODESIGN_IDENTITY "Developer ID Application: ..." to sign with hardened runtime + timestamp
 #                     (default: ad hoc signature, enough to run locally but not for Gatekeeper)
@@ -11,8 +11,11 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "${script_dir}/.." && pwd)"
 cd "${repo_dir}"
 
-VERSION="${VERSION:-0.1.0}"
-VERSION="${VERSION#v}"
+VERSION="$(sed -n -E 's/^public let peakSeekVersion = "(.+)"$/\1/p' Sources/PeakSeekCore/Version.swift)"
+if [ -z "${VERSION}" ]; then
+    echo "could not read peakSeekVersion from Sources/PeakSeekCore/Version.swift" >&2
+    exit 1
+fi
 UNIVERSAL="${UNIVERSAL:-0}"
 MIN_MACOS="14.0"
 
@@ -40,14 +43,12 @@ if [ "${UNIVERSAL}" = "1" ]; then
     lipo -create "${arm_bin}/peakseek" "${x86_bin}/peakseek" -output "${stage_dir}/peakseek"
 
     app_source_dir="${stage_dir}"
-    resource_source_dir="${arm_bin}"
 else
     swift build -c release --product PeakSeekApp
     swift build -c release --product peakseek
 
     host_bin="$(host_bin_dir)"
     app_source_dir="${host_bin}"
-    resource_source_dir="${host_bin}"
 fi
 
 app_dir="${repo_dir}/build/PeakSeek.app"
@@ -65,12 +66,8 @@ mkdir -p "${macos_dir}" "${resources_dir}"
 cp "${app_source_dir}/PeakSeekApp" "${macos_dir}/PeakSeekApp"
 cp "${app_source_dir}/peakseek" "${macos_dir}/peakseek"
 
-resource_bundle="${resource_source_dir}/PeakSeek_PeakSeekCore.bundle"
-if [ ! -d "${resource_bundle}" ]; then
-    echo "resource bundle not found at ${resource_bundle}" >&2
-    exit 1
-fi
-cp -R "${resource_bundle}" "${resources_dir}/"
+# The holiday data is compiled in; its MIT notice still has to ship with it.
+cp "${repo_dir}/data/holidays/LICENSE" "${resources_dir}/holiday-cn-LICENSE.txt"
 swift "${script_dir}/make-icon.swift" "${resources_dir}/AppIcon.icns"
 
 cat > "${contents_dir}/Info.plist" <<PLIST

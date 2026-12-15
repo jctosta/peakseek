@@ -22,15 +22,7 @@ if arguments.contains("--help") || arguments.contains("-h") {
 }
 
 if arguments.contains("--version") {
-    // The CLI ships in PeakSeek.app/Contents/MacOS and Homebrew links it from bin/,
-    // so resolve the link to reach the app bundle whose Info.plist has the version.
-    let appURL = Bundle.main.executableURL?.resolvingSymlinksInPath()
-        .deletingLastPathComponent()  // MacOS
-        .deletingLastPathComponent()  // Contents
-        .deletingLastPathComponent()  // PeakSeek.app
-    let version = appURL.flatMap(Bundle.init(url:))?
-        .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    print("peakseek \(version ?? "dev")")
+    print("peakseek \(peakSeekVersion)")
     exit(0)
 }
 

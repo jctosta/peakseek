@@ -28,7 +28,7 @@ Before building:
 
 - [ ] `main` is clean and the latest CI run is green: `git status`, `gh run list --limit 1`.
 - [ ] The rule on DeepSeek's [pricing page](https://api-docs.deepseek.com/quick_start/pricing) still says 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays. If it changed, update `PeakSeekEngine` and the README first.
-- [ ] Holiday data covers next year. The State Council publishes it around November: `./scripts/update-holidays.sh <next year>`, then commit.
+- [ ] Holiday data covers next year. The State Council publishes it around November: `./scripts/update-holidays.sh <next year>`, then commit `data/holidays/` and the regenerated `Sources/PeakSeekCore/BundledHolidays.swift`.
 - [ ] The Developer ID certificate is still valid: `security find-identity -v -p codesigning`.
 
 Build and notarize:
@@ -40,7 +40,7 @@ Build and notarize:
 
 Publish:
 
-- [ ] Commit the cask change (`homebrew/Casks/peakseek.rb`) as "Release X.Y.Z" and push.
+- [ ] Commit the version stamp (`Sources/PeakSeekCore/Version.swift`) and the cask change (`homebrew/Casks/peakseek.rb`) as "Release X.Y.Z" and push.
 - [ ] `gh release create vX.Y.Z build/PeakSeek-X.Y.Z.zip --title "PeakSeek X.Y.Z" --generate-notes`
 - [ ] The uploaded zip matches the cask: `gh release download vX.Y.Z -D "$(mktemp -d)"`, then compare `shasum -a 256` with the cask's `sha256`.
 - [ ] Copy `homebrew/Casks/peakseek.rb` to `Casks/peakseek.rb` in the `jctosta/homebrew-peakseek` tap, commit as "Update PeakSeek to X.Y.Z" and push.
@@ -99,7 +99,7 @@ Ad hoc signed local release (no Apple credentials):
 ./scripts/release.sh 0.1.0
 ```
 
-`release.sh` runs `swift test`, then builds a universal (arm64 + x86_64) app by default (`UNIVERSAL=0` for host-only), writes `build/PeakSeek-<version>.zip`, prints its SHA-256, and updates `version`/`sha256` in `homebrew/Casks/peakseek.rb`. When both environment variables are set it also submits for notarization, staples the ticket, re-zips, and runs a Gatekeeper assessment.
+`release.sh` runs `swift test`, sets `peakSeekVersion` in `Sources/PeakSeekCore/Version.swift` (the CLI and the app's `Info.plist` both read it), then builds a universal (arm64 + x86_64) app by default (`UNIVERSAL=0` for host-only), writes `build/PeakSeek-<version>.zip`, prints its SHA-256, and updates `version`/`sha256` in `homebrew/Casks/peakseek.rb`. When both environment variables are set it also submits for notarization, staples the ticket, re-zips, and runs a Gatekeeper assessment.
 
 Key script behaviour:
 
@@ -115,7 +115,7 @@ The automated script performs these steps; use them when debugging or running pi
 1. Build the universal app:
 
    ```sh
-   VERSION=0.1.0 UNIVERSAL=1 ./scripts/build-app.sh
+   UNIVERSAL=1 ./scripts/build-app.sh   # version comes from Sources/PeakSeekCore/Version.swift
    ```
 
 2. Sign inside-out (embedded CLI first, then outer app bundle):

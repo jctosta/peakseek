@@ -26,6 +26,15 @@ swift run peakseek --json
 
 Exit code is `0` for off-peak and `1` for peak. Missing holiday data for a year falls back to the plain Monday-Friday rule and emits a warning on stderr (and in the JSON `warning` field).
 
+### Linux
+
+The CLI also builds on Linux with Swift 6 (the menu bar app is macOS only). The holiday data is compiled in, so the binary runs on its own:
+
+```sh
+swift build -c release --product peakseek
+cp "$(swift build -c release --show-bin-path)/peakseek" ~/.local/bin/
+```
+
 ## Menu bar app
 
 ```sh
@@ -64,7 +73,7 @@ See [docs/release.md](docs/release.md) for the full release, signing, and notari
 
 ## Holiday data
 
-Chinese public holiday schedules are vendored from [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) (MIT, see `Sources/PeakSeekCore/Resources/holidays/LICENSE`) for 2025-2027 under `Sources/PeakSeekCore/Resources/holidays/`. Holidays in a year without data are reported as peak, with a warning. The State Council publishes the next year's schedule around November, so refresh the data and cut a release every year after that:
+Chinese public holiday schedules are vendored from [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) (MIT, see `data/holidays/LICENSE`) for 2025-2027 under `data/holidays/`. `scripts/generate-holidays.swift` compiles them into `Sources/PeakSeekCore/BundledHolidays.swift`, and a test fails if the two drift apart. Holidays in a year without data are reported as peak, with a warning. The State Council publishes the next year's schedule around November, so refresh the data and cut a release every year after that. The update script regenerates the Swift file:
 
 ```sh
 ./scripts/update-holidays.sh        # default years 2025 2026 2027

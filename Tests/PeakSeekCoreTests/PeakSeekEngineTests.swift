@@ -135,13 +135,23 @@ struct HolidayTests {
 }
 
 struct BundledHolidayDataTests {
-    @Test func everyBundledFileDecodesAndMatchesItsYear() throws {
-        let files = HolidayCalendar.bundledFiles
-        #expect(!files.isEmpty)
-        for url in files {
-            let year = try JSONDecoder().decode(HolidayYear.self, from: Data(contentsOf: url))
-            #expect(url.lastPathComponent == "\(year.year).json")
-        }
+    /// data/holidays/*.json is the source; BundledHolidays.swift is generated from it
+    /// by scripts/generate-holidays.swift. This fails if someone forgets to regenerate.
+    @Test func generatedScheduleMatchesJSONSource() throws {
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("data/holidays")
+        let files = try FileManager.default
+            .contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let decoded = try files.map { try JSONDecoder().decode(HolidayYear.self, from: Data(contentsOf: $0)) }
+
+        #expect(!decoded.isEmpty)
+        #expect(zip(files, decoded).allSatisfy { $0.lastPathComponent == "\($1.year).json" })
+        #expect(decoded == BundledHolidays.years)
     }
 
     @Test func bundledCalendarLoadsRealSchedule() {

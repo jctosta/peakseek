@@ -27,7 +27,11 @@ version="${version#v}"
 
 (cd "${repo_dir}" && swift test)
 
-VERSION="${version}" UNIVERSAL="${UNIVERSAL:-1}" "${script_dir}/build-app.sh"
+# Stamp the version into the source; the CLI and the app's Info.plist both read it.
+sed -i '' -E "s/^public let peakSeekVersion = \".*\"$/public let peakSeekVersion = \"${version}\"/" \
+    "${repo_dir}/Sources/PeakSeekCore/Version.swift"
+
+UNIVERSAL="${UNIVERSAL:-1}" "${script_dir}/build-app.sh"
 
 app_dir="${repo_dir}/build/PeakSeek.app"
 zip_path="${repo_dir}/build/PeakSeek-${version}.zip"
