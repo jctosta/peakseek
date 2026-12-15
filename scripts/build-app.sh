@@ -1,29 +1,70 @@
 #!/usr/bin/env bash
-# Build PeakSeek.app (menu bar app, no Dock icon) into build/PeakSeek.app.
+# Build PeakSeek.app (menu bar app + bundled peakseek CLI, no Dock icon) into build/PeakSeek.app.
+# Environment:
+#   VERSION=0.1.0     CFBundleShortVersionString to embed (leading "v" stripped)
+#   UNIVERSAL=1       build a universal arm64 + x86_64 binary (default: host arch only)
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "${script_dir}/.." && pwd)"
 cd "${repo_dir}"
 
-swift build -c release --product PeakSeekApp
-swift build -c release --product peakseek
+VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION#v}"
+UNIVERSAL="${UNIVERSAL:-0}"
+MIN_MACOS="14.0"
 
-bin_dir="$(swift build -c release --show-bin-path)"
+host_bin_dir() {
+    swift build -c release --show-bin-path
+}
+
+if [ "${UNIVERSAL}" = "1" ]; then
+    arm_triple="arm64-apple-macosx${MIN_MACOS}"
+    x86_triple="x86_64-apple-macosx${MIN_MACOS}"
+    arm_scratch=".build/arm64"
+    x86_scratch=".build/x86_64"
+
+    swift build -c release --product PeakSeekApp --triple "${arm_triple}" --scratch-path "${arm_scratch}"
+    swift build -c release --product peakseek --triple "${arm_triple}" --scratch-path "${arm_scratch}"
+    swift build -c release --product PeakSeekApp --triple "${x86_triple}" --scratch-path "${x86_scratch}"
+    swift build -c release --product peakseek --triple "${x86_triple}" --scratch-path "${x86_scratch}"
+
+    arm_bin="$(swift build -c release --triple "${arm_triple}" --scratch-path "${arm_scratch}" --show-bin-path)"
+    x86_bin="$(swift build -c release --triple "${x86_triple}" --scratch-path "${x86_scratch}" --show-bin-path)"
+
+    stage_dir="${repo_dir}/build/universal"
+    mkdir -p "${stage_dir}"
+    lipo -create "${arm_bin}/PeakSeekApp" "${x86_bin}/PeakSeekApp" -output "${stage_dir}/PeakSeekApp"
+    lipo -create "${arm_bin}/peakseek" "${x86_bin}/peakseek" -output "${stage_dir}/peakseek"
+
+    app_source_dir="${stage_dir}"
+    resource_source_dir="${arm_bin}"
+else
+    swift build -c release --product PeakSeekApp
+    swift build -c release --product peakseek
+
+    host_bin="$(host_bin_dir)"
+    app_source_dir="${host_bin}"
+    resource_source_dir="${host_bin}"
+fi
+
 app_dir="${repo_dir}/build/PeakSeek.app"
 contents_dir="${app_dir}/Contents"
 macos_dir="${contents_dir}/MacOS"
 resources_dir="${contents_dir}/Resources"
 
 mkdir -p "${macos_dir}" "${resources_dir}"
-cp "${bin_dir}/PeakSeekApp" "${macos_dir}/PeakSeekApp"
+cp "${app_source_dir}/PeakSeekApp" "${macos_dir}/PeakSeekApp"
+cp "${app_source_dir}/peakseek" "${macos_dir}/peakseek"
 
-resource_bundle="${bin_dir}/PeakSeek_PeakSeekCore.bundle"
-if [ -d "${resource_bundle}" ]; then
-    cp -R "${resource_bundle}" "${resources_dir}/"
+resource_bundle="${resource_source_dir}/PeakSeek_PeakSeekCore.bundle"
+if [ ! -d "${resource_bundle}" ]; then
+    echo "resource bundle not found at ${resource_bundle}" >&2
+    exit 1
 fi
+cp -R "${resource_bundle}" "${resources_dir}/"
 
-cat > "${contents_dir}/Info.plist" <<'PLIST'
+cat > "${contents_dir}/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -41,16 +82,16 @@ cat > "${contents_dir}/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${VERSION}</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>${MIN_MACOS}</string>
     <key>LSUIElement</key>
     <true/>
 </dict>
 </plist>
 PLIST
 
-echo "Built ${app_dir}"
+echo "Built ${app_dir} (version ${VERSION})"
 echo "Run with: open '${app_dir}'"

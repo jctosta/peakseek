@@ -25,6 +25,33 @@ open build/PeakSeek.app
 
 The menu bar icon shows a flame during peak hours and a moon during off-peak. Clicking it opens a popover with the current status, countdown to the next change, the off-peak window, any holiday note or warning, Refresh and Quit.
 
+## Distribution (Homebrew cask)
+
+The app bundle contains both `PeakSeekApp` and the `peakseek` CLI, so a single cask installs the menu bar app and links the CLI.
+
+1. Create a public GitHub repo (defaults assume `jctosta/peakseek`; edit the URL/homepage in `homebrew/Casks/peakseek.rb` if yours differs).
+2. Build the universal zip and refresh the cask:
+
+   ```sh
+   ./scripts/release.sh 0.1.0
+   ```
+
+   This writes `build/PeakSeek-0.1.0.zip`, prints its SHA-256, and updates `version`/`sha256` in `homebrew/Casks/peakseek.rb`.
+3. Publish the GitHub release with the zip:
+
+   ```sh
+   gh release create v0.1.0 build/PeakSeek-0.1.0.zip --generate-notes
+   ```
+4. Create a tap repo named `homebrew-peakseek` containing `Casks/peakseek.rb` (copy this repo's `homebrew/Casks/peakseek.rb`), then users install with:
+
+   ```sh
+   brew install --cask jctosta/peakseek/peakseek
+   ```
+
+Notes:
+- Release artifacts are currently unsigned and unnotarized. Other Macs will need to right-click the installed app and choose Open (or remove the quarantine attribute) until Developer ID signing and notarization are added. Locally built apps are unaffected.
+- `UNIVERSAL=1` is the default for `release.sh` (arm64 + x86_64); set `UNIVERSAL=0` for a host-only build. `build-app.sh` accepts `VERSION` and `UNIVERSAL` directly.
+
 ## Holiday data
 
 Chinese public holiday schedules are vendored from [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) (MIT) for 2025-2027 under `Sources/PeakSeekCore/Resources/holidays/`. Refresh them before each new year, or when a new schedule is gazetted:
