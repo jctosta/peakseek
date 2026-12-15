@@ -7,7 +7,7 @@ cask "peakseek" do
   desc "Menu bar and CLI indicator for DeepSeek peak/off-peak pricing hours"
   homepage "https://github.com/jctosta/peakseek"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "PeakSeek.app"
   binary "#{appdir}/PeakSeek.app/Contents/MacOS/peakseek", target: "peakseek"
