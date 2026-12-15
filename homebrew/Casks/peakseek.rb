@@ -5,7 +5,7 @@ cask "peakseek" do
   url "https://github.com/jctosta/peakseek/releases/download/v#{version}/PeakSeek-#{version}.zip"
   name "PeakSeek"
   desc "Menu bar and CLI indicator for DeepSeek peak/off-peak pricing hours"
-  homepage "https://github.com/jctosta/peakseek"
+  homepage "https://jctosta.github.io/peakseek/"
 
   depends_on macos: :sonoma
 

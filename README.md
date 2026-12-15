@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/jctosta/peakseek/actions/workflows/ci.yml/badge.svg)](https://github.com/jctosta/peakseek/actions/workflows/ci.yml)
 
+Website: https://jctosta.github.io/peakseek/
+
 Small macOS utility that reports whether DeepSeek API pricing is currently in peak or off-peak hours, and how long until the next change.
 
 Peak hours are 01:00-04:00 and 06:00-10:00 UTC, Monday through Friday, excluding Chinese public holidays. All other hours are off-peak, including weekends and Chinese public holidays in full. Weekends are treated literally as off-peak, even when China designates a make-up workday (调休).
