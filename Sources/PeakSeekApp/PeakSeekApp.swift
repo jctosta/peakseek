@@ -49,8 +49,8 @@ final class PeakSeekModel: ObservableObject {
         self.timer = timer
     }
 
-    var iconName: String {
-        evaluation.status == .peak ? "flame.fill" : "moon.fill"
+    var statusImage: NSImage {
+        evaluation.status == .peak ? StatusGlyph.peak : StatusGlyph.offPeak
     }
 
     var statusTitle: String {
@@ -79,7 +79,7 @@ struct MenuBarLabel: View {
     @ObservedObject var model: PeakSeekModel
 
     var body: some View {
-        Image(systemName: model.iconName)
+        Image(nsImage: model.statusImage)
             .accessibilityLabel("PeakSeek — \(model.statusTitle)")
             .help("PeakSeek — \(model.statusTitle)")
     }
@@ -91,7 +91,8 @@ struct DetailsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: model.iconName)
+                Image(nsImage: model.statusImage)
+                    .renderingMode(.template)
                     .foregroundStyle(model.evaluation.status == .peak ? .orange : .blue)
                 Text(model.statusTitle)
                     .font(.headline)

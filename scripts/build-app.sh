@@ -70,6 +70,7 @@ if [ ! -d "${resource_bundle}" ]; then
     exit 1
 fi
 cp -R "${resource_bundle}" "${resources_dir}/"
+swift "${script_dir}/make-icon.swift" "${resources_dir}/AppIcon.icns"
 
 cat > "${contents_dir}/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -80,6 +81,8 @@ cat > "${contents_dir}/Info.plist" <<PLIST
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>PeakSeekApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.jctosta.peakseek</string>
     <key>CFBundleInfoDictionaryVersion</key>
