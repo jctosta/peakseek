@@ -5,7 +5,6 @@ let package = Package(
     name: "PeakSeek",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "PeakSeekCore", targets: ["PeakSeekCore"]),
         .executable(name: "peakseek", targets: ["peakseek"]),
         .executable(name: "PeakSeekApp", targets: ["PeakSeekApp"]),
     ],

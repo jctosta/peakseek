@@ -1,6 +1,6 @@
 import Foundation
 
-public enum PricePeriod: String, Codable, Sendable {
+public enum PricePeriod: String, Sendable {
     case peak = "peak"
     case offPeak = "off-peak"
 }
