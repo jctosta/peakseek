@@ -43,9 +43,10 @@ flowchart LR
    ```sh
    xcrun notarytool store-credentials "peakseek-notary" \
      --apple-id "you@example.com" \
-     --team-id "TEAMID" \
-     --password "xxxx-xxxx-xxxx-xxxx"
+     --team-id "TEAMID"
    ```
+
+   Leave out `--password`: notarytool prompts for it, so the password never lands in shell history.
 
 No entitlements file is required; the app and CLI have no special capabilities.
 
