@@ -48,9 +48,26 @@ The app bundle contains both `PeakSeekApp` and the `peakseek` CLI, so a single c
    brew install --cask jctosta/peakseek/peakseek
    ```
 
+### Signing and notarization
+
+`build-app.sh` signs the embedded CLI then the app bundle (hardened runtime + timestamp) when `CODESIGN_IDENTITY` is set. `release.sh` also notarizes and staples when `NOTARY_PROFILE` is set:
+
+```sh
+# One-time: install a "Developer ID Application" certificate, then store credentials
+xcrun notarytool store-credentials "peakseek-notary" \
+  --apple-id "you@example.com" --team-id "TEAMID" --password "app-specific-password"
+
+# Notarized release
+CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+NOTARY_PROFILE="peakseek-notary" \
+./scripts/release.sh 0.1.0
+```
+
+Flow when both are set: build -> sign CLI and app -> zip -> `notarytool submit --wait` -> `stapler staple`/`validate` -> re-zip -> `spctl --assess` -> update cask SHA-256. Without those variables the scripts still produce an unsigned local build and zip.
+
 Notes:
-- Release artifacts are currently unsigned and unnotarized. Other Macs will need to right-click the installed app and choose Open (or remove the quarantine attribute) until Developer ID signing and notarization are added. Locally built apps are unaffected.
-- `UNIVERSAL=1` is the default for `release.sh` (arm64 + x86_64); set `UNIVERSAL=0` for a host-only build. `build-app.sh` accepts `VERSION` and `UNIVERSAL` directly.
+- Unsigned/unnotarized artifacts require right-click → Open (or removing the quarantine attribute) on other Macs. Locally built apps are unaffected.
+- `UNIVERSAL=1` is the default for `release.sh` (arm64 + x86_64); set `UNIVERSAL=0` for a host-only build. `build-app.sh` accepts `VERSION`, `UNIVERSAL` and `CODESIGN_IDENTITY` directly.
 
 ## Holiday data
 

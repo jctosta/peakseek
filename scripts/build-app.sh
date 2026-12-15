@@ -3,6 +3,7 @@
 # Environment:
 #   VERSION=0.1.0     CFBundleShortVersionString to embed (leading "v" stripped)
 #   UNIVERSAL=1       build a universal arm64 + x86_64 binary (default: host arch only)
+#   CODESIGN_IDENTITY "Developer ID Application: ..." to sign with hardened runtime + timestamp
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -92,6 +93,13 @@ cat > "${contents_dir}/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+if [ -n "${CODESIGN_IDENTITY:-}" ]; then
+    echo "Signing with ${CODESIGN_IDENTITY}"
+    codesign --force --options runtime --timestamp --sign "${CODESIGN_IDENTITY}" "${macos_dir}/peakseek"
+    codesign --force --options runtime --timestamp --sign "${CODESIGN_IDENTITY}" "${app_dir}"
+    codesign --verify --strict --verbose=2 "${app_dir}"
+fi
 
 echo "Built ${app_dir} (version ${VERSION})"
 echo "Run with: open '${app_dir}'"
