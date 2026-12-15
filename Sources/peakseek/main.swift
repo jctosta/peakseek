@@ -6,17 +6,31 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.contains("--help") || arguments.contains("-h") {
     print(
         """
-        Usage: peakseek [--json]
+        Usage: peakseek [--json] [--version]
 
         Reports whether DeepSeek API pricing is currently in peak or off-peak hours.
 
         Options:
-          --json    Emit machine-readable JSON
-          --help    Show this help
+          --json     Emit machine-readable JSON
+          --version  Show the version
+          --help     Show this help
 
         Exit codes: 0 off-peak, 1 peak.
         """
     )
+    exit(0)
+}
+
+if arguments.contains("--version") {
+    // The CLI ships in PeakSeek.app/Contents/MacOS and Homebrew links it from bin/,
+    // so resolve the link to reach the app bundle whose Info.plist has the version.
+    let appURL = Bundle.main.executableURL?.resolvingSymlinksInPath()
+        .deletingLastPathComponent()  // MacOS
+        .deletingLastPathComponent()  // Contents
+        .deletingLastPathComponent()  // PeakSeek.app
+    let version = appURL.flatMap(Bundle.init(url:))?
+        .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    print("peakseek \(version ?? "dev")")
     exit(0)
 }
 
