@@ -50,7 +50,7 @@ CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 NOTARY_PROFILE="peakseek-notary" \
 ./scripts/release.sh 0.1.0
 
-# Unsigned local release
+# Ad hoc signed local release
 ./scripts/release.sh 0.1.0
 
 gh release create v0.1.0 build/PeakSeek-0.1.0.zip --generate-notes

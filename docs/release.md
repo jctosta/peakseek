@@ -8,7 +8,7 @@ PeakSeek is distributed as a zip of `PeakSeek.app` attached to a GitHub Release,
 flowchart LR
     A[swift test] --> B[build-app.sh]
     B --> C{"CODESIGN_IDENTITY set?"}
-    C -- no --> G[unsigned zip]
+    C -- no --> G[ad hoc signed zip]
     C -- yes --> D["sign CLI, then app"]
     D --> E{"NOTARY_PROFILE set?"}
     E -- no --> H[signed zip]
@@ -61,7 +61,7 @@ NOTARY_PROFILE="peakseek-notary" \
 ./scripts/release.sh 0.1.0
 ```
 
-Unsigned local release (no Apple credentials):
+Ad hoc signed local release (no Apple credentials):
 
 ```sh
 ./scripts/release.sh 0.1.0
@@ -74,7 +74,7 @@ Key script behaviour:
 - `build-app.sh` signs `Contents/MacOS/peakseek` first, then `PeakSeek.app`, using `--options runtime --timestamp` and no `--deep`, and verifies the bundle.
 - `release.sh` errors out if `NOTARY_PROFILE` is set without `CODESIGN_IDENTITY`.
 - Notarization is done on the zip; the ticket is stapled to the app, then the zip is rebuilt because stapling modifies the bundle. The final zip's checksum is what goes in the cask.
-- Without `CODESIGN_IDENTITY` the artifact is unsigned; without `NOTARY_PROFILE` it is signed but not notarized. The script prints a note in both cases.
+- Without `CODESIGN_IDENTITY` the artifact is signed ad hoc, which runs locally and gets notification permission, but Gatekeeper rejects it on other Macs; without `NOTARY_PROFILE` it is signed but not notarized. The script prints a note in both cases.
 
 ### Manual steps (reference)
 

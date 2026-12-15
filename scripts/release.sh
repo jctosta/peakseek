@@ -67,7 +67,7 @@ if [ -f "${cask_path}" ]; then
     echo "Updated:  ${cask_path}"
 fi
 if [ -z "${CODESIGN_IDENTITY:-}" ]; then
-    echo "Note: unsigned build. Set CODESIGN_IDENTITY and NOTARY_PROFILE for notarized releases."
+    echo "Note: ad hoc signed build. Set CODESIGN_IDENTITY and NOTARY_PROFILE for notarized releases."
 elif [ -z "${NOTARY_PROFILE:-}" ]; then
     echo "Note: signed but not notarized. Set NOTARY_PROFILE to notarize and staple."
 fi
