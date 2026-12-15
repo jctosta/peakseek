@@ -9,26 +9,44 @@ final class PeakSeekModel: ObservableObject {
 
     private let engine: PeakSeekEngine
     private var timer: Timer?
+    private var wakeObserver: NSObjectProtocol?
 
     init(engine: PeakSeekEngine = PeakSeekEngine()) {
         self.engine = engine
         let current = Date()
         self.now = current
         self.evaluation = engine.evaluate(at: current)
+        scheduleNextTick(after: current)
 
-        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.refresh()
-            }
+        // Timers do not fire during sleep, so catch up as soon as the Mac wakes.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
     func refresh() {
         let current = Date()
         now = current
         evaluation = engine.evaluate(at: current)
+        scheduleNextTick(after: current)
+    }
+
+    /// Ticks on whole wall-clock minutes. Status changes land on whole UTC hours,
+    /// so the icon flips at the change instead of up to a minute later.
+    private func scheduleNextTick(after date: Date) {
+        timer?.invalidate()
+        let nextMinute = Date(
+            timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + 60
+        )
+        let timer = Timer(fire: nextMinute, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     var iconName: String {
@@ -42,13 +60,13 @@ final class PeakSeekModel: ObservableObject {
     var countdownLine: String {
         let remaining = PeakSeekFormat.countdown(seconds: evaluation.nextChange.timeIntervalSince(now))
         let utc = PeakSeekFormat.timeString(evaluation.nextChange, timeZone: PeakSeekFormat.utcTimeZone)
-        let local = PeakSeekFormat.timeString(evaluation.nextChange, timeZone: .current)
+        let local = PeakSeekFormat.timeString(evaluation.nextChange, timeZone: .autoupdatingCurrent)
         return "Changes in \(remaining) — \(utc) UTC (\(local) local)"
     }
 
     var offPeakWindowLine: String {
         let window = evaluation.offPeakWindow
-        let localZone = TimeZone.current
+        let localZone = TimeZone.autoupdatingCurrent
         let startUtc = PeakSeekFormat.dayAndTimeString(window.start, timeZone: PeakSeekFormat.utcTimeZone)
         let endUtc = PeakSeekFormat.dayAndTimeString(window.end, timeZone: PeakSeekFormat.utcTimeZone)
         let startLocal = PeakSeekFormat.dayAndTimeString(window.start, timeZone: localZone)
@@ -62,6 +80,7 @@ struct MenuBarLabel: View {
 
     var body: some View {
         Image(systemName: model.iconName)
+            .accessibilityLabel("PeakSeek — \(model.statusTitle)")
             .help("PeakSeek — \(model.statusTitle)")
     }
 }
