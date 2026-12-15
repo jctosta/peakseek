@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeakSeek: know when the DeepSeek API is half price</title>
+<meta name="description" content="A macOS menu bar app and CLI that shows whether DeepSeek API peak or off-peak rates apply right now, and when that changes.">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --navy: #0F172A;
+    --panel: #172136;
+    --line: #2A3854;
+    --text: #E2E8F0;
+    --muted: #94A3B8;
+    --peak: #FB923C;
+    --off: #38BDF8;
+    --rounded: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--navy); color: var(--text); font: 17px/1.6 var(--body); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  a { color: var(--off); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--off); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .prose { max-width: 38rem; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font: 700 1.2rem/1 var(--rounded); }
+  .brand img { width: 40px; height: 40px; }
+
+  h1, h2 { font-family: var(--rounded); font-weight: 700; color: #F8FAFC; }
+  h1 { font-size: clamp(2.3rem, 5.2vw, 3.6rem); line-height: 1.08; letter-spacing: -0.015em; margin: 40px 0 20px; max-width: 18ch; text-wrap: balance; }
+  h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 12px; }
+  .lede { font-size: 1.15rem; color: #CBD5E1; margin: 0 0 32px; }
+
+  /* The one bold element: today's schedule in UTC. */
+  .day { margin: 56px 0 16px; }
+  .band { position: relative; height: 84px; border-radius: 14px; background: var(--off); }
+  .band .peak { position: absolute; top: 0; bottom: 0; background: var(--peak); }
+  .band .peak.first { left: 4.1667%; width: 12.5%; }
+  .band .peak.second { left: 25%; width: 16.6667%; }
+  .band.weekend .peak { display: none; }
+  .now { position: absolute; top: -34px; bottom: -10px; width: 0; left: 0; }
+  .now::before { content: ""; position: absolute; top: 26px; bottom: 0; left: -1.5px; width: 3px; border-radius: 2px; background: #F8FAFC; box-shadow: 0 0 0 2px var(--navy); }
+  .now span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font: 600 0.85rem/1.4 var(--body); color: #F8FAFC; font-variant-numeric: tabular-nums; }
+  .now.ready { transition: left 700ms cubic-bezier(.2,.8,.2,1); }
+  .hours { position: relative; height: 1.6em; margin-top: 10px; color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .hours span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .hours span:first-child { transform: none; }
+  .hours span:last-child { transform: translateX(-100%); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; color: var(--muted); font-size: 0.95rem; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .day .status { font: 700 1.35rem/1.35 var(--rounded); margin: 40px 0 10px; color: var(--text); }
+  .status .is-peak { color: var(--peak); }
+  .status .is-off { color: var(--off); }
+  .day p { margin: 0 0 8px; color: #CBD5E1; max-width: 42rem; }
+  .day .note { color: var(--muted); font-size: 0.95rem; }
+
+  .install { margin: 64px 0 0; }
+  .cmd { display: flex; align-items: center; gap: 12px; max-width: 38rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 10px 18px; }
+  .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; font: 0.95rem/1.5 var(--mono); }
+  .cmd button { flex: none; font: 600 0.9rem/1 var(--body); color: var(--navy); background: var(--off); border: 0; border-radius: 7px; padding: 10px 14px; cursor: pointer; }
+  .install p { color: var(--muted); margin: 14px 0 0; }
+
+  .features { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; margin: 88px 0 0; }
+  @media (min-width: 820px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; } }
+  .features ul { margin: 0; padding-left: 1.1em; color: #CBD5E1; }
+  .features li { margin-bottom: 10px; }
+  .features li::marker { color: var(--muted); }
+  .features p { color: #CBD5E1; margin: 16px 0 10px; }
+  pre { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; overflow-x: auto; font: 0.88rem/1.6 var(--mono); color: var(--text); }
+  pre .prompt { color: var(--muted); user-select: none; }
+  pre .out { color: var(--muted); }
+
+  footer { margin: 96px 0 0; padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.92rem; }
+  footer p { margin: 0 0 6px; max-width: 46rem; }
+
+  @media (max-width: 560px) {
+    .hours .minor { display: none; }
+    .band { height: 64px; }
+    .cmd code { white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) { .now.ready { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.png" alt="">PeakSeek</a>
+    <a href="https://github.com/jctosta/peakseek">GitHub</a>
+  </header>
+
+  <main>
+    <div class="prose">
+      <h1>Know when the DeepSeek API is half price.</h1>
+      <p class="lede">PeakSeek is a menu bar app and command-line tool for macOS. It shows whether DeepSeek's peak or off-peak rates apply right now, and when that changes.</p>
+    </div>
+
+    <section class="day" aria-label="Today's schedule in UTC">
+      <div class="band" id="band" role="img" aria-label="A 24-hour day in UTC. Peak hours run from 01:00 to 04:00 and from 06:00 to 10:00. All other hours are off-peak.">
+        <div class="peak first"></div>
+        <div class="peak second"></div>
+        <div class="now" id="now" hidden><span id="now-label"></span></div>
+      </div>
+      <div class="hours" aria-hidden="true">
+        <span style="left:0">00:00</span>
+        <span class="minor" style="left:12.5%">03:00</span>
+        <span style="left:25%">06:00</span>
+        <span class="minor" style="left:37.5%">09:00</span>
+        <span style="left:50%">12:00</span>
+        <span class="minor" style="left:62.5%">15:00</span>
+        <span style="left:75%">18:00</span>
+        <span class="minor" style="left:87.5%">21:00</span>
+        <span style="left:100%">24:00</span>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--peak)"></i>Peak, full price</span>
+        <span><i style="background:var(--off)"></i>Off-peak, half price</span>
+        <span>Hours in UTC</span>
+      </div>
+
+      <p class="status" id="status" hidden></p>
+      <p>Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday.<span id="local-hours"></span> Weekends and Chinese public holidays are off-peak all day.</p>
+      <p class="note">This page only knows the weekday rule. The app also checks the Chinese public holiday calendar.</p>
+    </section>
+
+    <section class="install" aria-labelledby="install-heading">
+      <h2 id="install-heading">Install</h2>
+      <div class="cmd">
+        <code id="brew-cmd">brew install --cask jctosta/<wbr>peakseek/<wbr>peakseek</code>
+        <button type="button" id="copy">Copy</button>
+      </div>
+      <p>Or download PeakSeek from <a href="https://github.com/jctosta/peakseek/releases/latest">GitHub Releases</a>. Needs macOS 14 or later. Signed and notarized by Apple.</p>
+    </section>
+
+    <div class="features">
+      <section aria-labelledby="app-heading">
+        <h2 id="app-heading">In the menu bar</h2>
+        <ul>
+          <li>The icon changes the minute pricing does: a solid disc for peak hours, a ring with a thumbs-up for off-peak.</li>
+          <li>Click it for a countdown to the next change and the current off-peak window, in UTC and in your time.</li>
+          <li>Chinese public holidays are built in, from the State Council's published schedule.</li>
+          <li>Turn on a notification for when off-peak starts, and launch at login.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="cli-heading">
+        <h2 id="cli-heading">In the terminal</h2>
+<pre><span class="prompt">$ </span>peakseek
+<span class="out">peak — until 04:00 UTC (01:00 local) in 1h 19m</span>
+<span class="prompt">$ </span>peakseek --json
+<span class="out">{"next_change_local":"2026-12-15T01:00:00-03:00",
+ "next_change_utc":"2026-12-15T04:00:00Z",
+ "seconds_until_change":4740,"status":"peak","warning":null}</span></pre>
+        <p>The exit code is 0 off-peak and 1 during peak hours, so a script can wait for the cheaper rate:</p>
+<pre>until peakseek &gt;/dev/null; do sleep 300; done
+./run-batch-job.sh</pre>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>PeakSeek is unofficial and not affiliated with DeepSeek. The hours come from DeepSeek's <a href="https://api-docs.deepseek.com/quick_start/pricing">pricing page</a>; check it when cost matters.</p>
+    <p>MIT licensed. <a href="https://github.com/jctosta/peakseek">Source on GitHub</a>.</p>
+  </footer>
+</div>
+
+<script>
+  const peakWindows = [[1, 4], [6, 10]];
+  const pad = (n) => String(n).padStart(2, "0");
+
+  function render() {
+    const now = new Date();
+    const hours = now.getUTCHours() + now.getUTCMinutes() / 60;
+    const weekday = now.getUTCDay(); // 0 Sunday, 6 Saturday
+    const weekend = weekday === 0 || weekday === 6;
+    const peak = !weekend && peakWindows.some(([a, b]) => hours >= a && hours < b);
+
+    document.getElementById("band").classList.toggle("weekend", weekend);
+    const marker = document.getElementById("now");
+    marker.hidden = false;
+    const percent = hours / 24 * 100;
+    marker.style.left = percent + "%";
+    // Keep the label on screen near either end of the band.
+    document.getElementById("now-label").style.transform =
+      percent < 12 ? "translateX(-8px)" : percent > 88 ? "translateX(calc(-100% + 8px))" : "translateX(-50%)";
+    document.getElementById("now-label").textContent =
+      "now " + pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) + " UTC";
+
+    const status = document.getElementById("status");
+    status.hidden = false;
+    status.innerHTML = weekend
+      ? 'It’s the weekend, so it’s <span class="is-off">off-peak</span> all day.'
+      : peak
+        ? 'Right now it’s <span class="is-peak">peak hours</span>.'
+        : 'Right now it’s <span class="is-off">off-peak</span>.';
+  }
+
+  function localHours() {
+    const fmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const at = (h) => { const d = new Date(); d.setUTCHours(h, 0, 0, 0); return fmt.format(d); };
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (new Date().getTimezoneOffset() === 0) return;
+    const ranges = peakWindows.map(([a, b]) => at(a) + " to " + at(b)).join(" and ");
+    document.getElementById("local-hours").textContent = " In your time zone (" + zone + ") that is " + ranges + ".";
+  }
+
+  render();
+  localHours();
+  requestAnimationFrame(() => document.getElementById("now").classList.add("ready"));
+  setInterval(render, 30000);
+
+  document.getElementById("copy").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(document.getElementById("brew-cmd").textContent);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select and copy";
+    }
+    setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  });
+</script>
+</body>
+</html>
