@@ -48,15 +48,20 @@ public struct HolidayCalendar: Sendable {
         self.knownYears = knownYears
     }
 
-    /// Loads every `*.json` file bundled under `Resources/holidays`.
+    /// Every `*.json` file bundled under `Resources/holidays`.
+    static var bundledFiles: [URL] {
+        Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "holidays") ?? []
+    }
+
+    /// Loads every bundled holiday file. A file that does not decode is a packaging
+    /// bug, so it stops the process instead of silently dropping that year.
     public static func bundled() -> HolidayCalendar {
-        var years: [HolidayYear] = []
         let decoder = JSONDecoder()
-        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "holidays") ?? []
-        for url in urls {
-            if let data = try? Data(contentsOf: url),
-               let year = try? decoder.decode(HolidayYear.self, from: data) {
-                years.append(year)
+        let years = bundledFiles.map { url in
+            do {
+                return try decoder.decode(HolidayYear.self, from: Data(contentsOf: url))
+            } catch {
+                fatalError("Invalid bundled holiday file \(url.lastPathComponent): \(error)")
             }
         }
         return HolidayCalendar(years: years)

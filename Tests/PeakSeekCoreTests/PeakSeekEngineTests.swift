@@ -12,7 +12,16 @@ private func utcDate(_ string: String) -> Date {
     return date
 }
 
-private let engine = PeakSeekEngine()
+/// 2026 Spring Festival excerpt, so engine tests never depend on which years are vendored.
+private let fixtureHolidays = HolidayCalendar(years: [
+    HolidayYear(
+        year: 2026,
+        days: [HolidayDay(name: "春节", date: "2026-02-14", isOffDay: false)]
+            + (15...23).map { HolidayDay(name: "春节", date: "2026-02-\($0)", isOffDay: true) }
+    ),
+])
+
+private let engine = PeakSeekEngine(holidays: fixtureHolidays)
 
 struct PeakWindowTests {
     @Test func weekdayInsideFirstPeakWindow() {
@@ -102,17 +111,28 @@ struct HolidayTests {
     }
 
     @Test func missingYearFallsBackToWeekdayRuleWithWarning() {
-        let now = utcDate("2028-01-05T02:30:00Z") // Wednesday, 2028 has no vendored data
+        let now = utcDate("2028-01-05T02:30:00Z") // Wednesday, 2028 is not in the fixture
         let result = engine.evaluate(at: now)
 
         #expect(result.status == .peak)
         #expect(result.nextChange == utcDate("2028-01-05T04:00:00Z"))
         #expect(result.warning == "No holiday data for 2028; using Mon-Fri rule.")
     }
+}
 
-    @Test func bundledCalendarContainsVendoredYears() {
+struct BundledHolidayDataTests {
+    @Test func everyBundledFileDecodesAndMatchesItsYear() throws {
+        let files = HolidayCalendar.bundledFiles
+        #expect(!files.isEmpty)
+        for url in files {
+            let year = try JSONDecoder().decode(HolidayYear.self, from: Data(contentsOf: url))
+            #expect(url.lastPathComponent == "\(year.year).json")
+        }
+    }
+
+    @Test func bundledCalendarLoadsRealSchedule() {
+        // 2026 is in the past, so refreshing the vendored data never changes this.
         let bundled = HolidayCalendar.bundled()
-        #expect(bundled.availableYears == [2025, 2026, 2027])
         #expect(bundled.holidayName(onUTCDateKey: "2026-02-17") == "春节")
         #expect(bundled.holidayName(onUTCDateKey: "2026-02-14") == nil)
     }
