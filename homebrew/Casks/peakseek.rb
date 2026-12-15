@@ -1,6 +1,6 @@
 cask "peakseek" do
-  version "0.1.0"
-  sha256 "e7044fd2716093411fcd37684c498332a961f165b6d1068b1d06a25eacfbffb8"
+  version "0.2.0"
+  sha256 "80308dbefb6a7d7308244704a690230a2ab668b84dbd0792850b3e250b3ce2ca"
 
   url "https://github.com/jctosta/peakseek/releases/download/v#{version}/PeakSeek-#{version}.zip"
   name "PeakSeek"
