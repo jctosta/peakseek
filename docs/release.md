@@ -67,7 +67,7 @@ Unsigned local release (no Apple credentials):
 ./scripts/release.sh 0.1.0
 ```
 
-`release.sh` builds a universal (arm64 + x86_64) app by default (`UNIVERSAL=0` for host-only), writes `build/PeakSeek-<version>.zip`, prints its SHA-256, and updates `version`/`sha256` in `homebrew/Casks/peakseek.rb`. When both environment variables are set it also submits for notarization, staples the ticket, re-zips, and runs a Gatekeeper assessment.
+`release.sh` runs `swift test`, then builds a universal (arm64 + x86_64) app by default (`UNIVERSAL=0` for host-only), writes `build/PeakSeek-<version>.zip`, prints its SHA-256, and updates `version`/`sha256` in `homebrew/Casks/peakseek.rb`. When both environment variables are set it also submits for notarization, staples the ticket, re-zips, and runs a Gatekeeper assessment.
 
 Key script behaviour:
 
@@ -151,5 +151,5 @@ The automated script performs these steps; use them when debugging or running pi
 ## Notes
 
 - The release zip must be the one produced after stapling, and the cask `sha256` must match that exact file. Re-running `release.sh` rebuilds the zip and updates the checksum, so copy the cask after the final run.
-- Unsigned or unnotarized artifacts require right-click -> Open (or removing the quarantine attribute) on other Macs. Locally built apps are unaffected.
-- Refresh vendored holiday data before cutting a release that crosses into a new year with `./scripts/update-holidays.sh` (see the README).
+- Publish notarized builds only. Gatekeeper blocks unsigned or unnotarized apps that Homebrew installs, because Homebrew 5 removed `--no-quarantine`. macOS 15 also removed the right-click -> Open bypass. Users must then click Open Anyway in System Settings -> Privacy & Security, or run `xattr -d com.apple.quarantine /Applications/PeakSeek.app`. Locally built apps are unaffected.
+- Cut a release every year after the State Council publishes the next year's holiday schedule (around November). Run `./scripts/update-holidays.sh <next year>` first. Without that data, the app reports holidays in the new year as peak, with a warning.

@@ -4,6 +4,10 @@ Small macOS utility that reports whether DeepSeek API pricing is currently in pe
 
 Peak hours are 01:00-04:00 and 06:00-10:00 UTC, Monday through Friday, excluding Chinese public holidays. All other hours are off-peak, including weekends and Chinese public holidays in full. Weekends are treated literally as off-peak, even when China designates a make-up workday (调休).
 
+The rule comes from the footnote on DeepSeek's [pricing page](https://api-docs.deepseek.com/quick_start/pricing). It is hard-coded, so if DeepSeek changes its hours, PeakSeek reports the old schedule until a new release ships. Check the pricing page when the cost matters.
+
+PeakSeek is an unofficial tool. It is not affiliated with, endorsed by, or sponsored by DeepSeek.
+
 ## CLI
 
 ```sh
@@ -47,7 +51,7 @@ See [docs/release.md](docs/release.md) for the full release, signing, and notari
 
 ## Holiday data
 
-Chinese public holiday schedules are vendored from [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) (MIT) for 2025-2027 under `Sources/PeakSeekCore/Resources/holidays/`. Refresh them before each new year, or when a new schedule is gazetted:
+Chinese public holiday schedules are vendored from [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) (MIT, see `Sources/PeakSeekCore/Resources/holidays/LICENSE`) for 2025-2027 under `Sources/PeakSeekCore/Resources/holidays/`. Holidays in a year without data are reported as peak, with a warning. The State Council publishes the next year's schedule around November, so refresh the data and cut a release every year after that:
 
 ```sh
 ./scripts/update-holidays.sh        # default years 2025 2026 2027
@@ -59,3 +63,7 @@ Chinese public holiday schedules are vendored from [NateScarlet/holiday-cn](http
 ```sh
 swift test
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). The vendored holiday data keeps its own MIT license from holiday-cn.
