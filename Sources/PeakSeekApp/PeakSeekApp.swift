@@ -1,11 +1,24 @@
 import AppKit
 import PeakSeekCore
+import ServiceManagement
 import SwiftUI
+import UserNotifications
 
 @MainActor
 final class PeakSeekModel: ObservableObject {
     @Published private(set) var evaluation: Evaluation
     @Published private(set) var now: Date
+    @Published private(set) var settingsMessage: String?
+
+    @Published var notifyOffPeak = UserDefaults.standard.bool(forKey: "notifyOffPeak") {
+        didSet {
+            UserDefaults.standard.set(notifyOffPeak, forKey: "notifyOffPeak")
+            if notifyOffPeak { requestNotificationPermission() }
+        }
+    }
+
+    /// Login items and notifications need a real app bundle; `swift run` has none.
+    let isBundled = Bundle.main.bundleIdentifier != nil
 
     private let engine: PeakSeekEngine
     private var timer: Timer?
@@ -30,9 +43,63 @@ final class PeakSeekModel: ObservableObject {
 
     func refresh() {
         let current = Date()
+        let previous = evaluation.status
         now = current
         evaluation = engine.evaluate(at: current)
+        if isBundled, notifyOffPeak, previous == .peak, evaluation.status == .offPeak {
+            postOffPeakNotification()
+        }
         scheduleNextTick(after: current)
+    }
+
+    var launchAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            objectWillChange.send()
+            do {
+                if newValue {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+                settingsMessage = nil
+            } catch {
+                settingsMessage = "Launch at login failed: \(error.localizedDescription)"
+            }
+            if SMAppService.mainApp.status == .requiresApproval {
+                settingsMessage = "Allow PeakSeek in System Settings > General > Login Items."
+                SMAppService.openSystemSettingsLoginItems()
+            }
+        }
+    }
+
+    private func requestNotificationPermission() {
+        Task {
+            do {
+                let granted = try await UNUserNotificationCenter.current()
+                    .requestAuthorization(options: [.alert, .sound])
+                if !granted {
+                    notifyOffPeak = false
+                    settingsMessage = "Notifications are off for PeakSeek in System Settings > Notifications."
+                }
+            } catch {
+                notifyOffPeak = false
+                settingsMessage = "Notification permission failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func postOffPeakNotification() {
+        let content = UNMutableNotificationContent()
+        content.title = "Off-peak hours started"
+        let end = PeakSeekFormat.dayAndTimeString(evaluation.offPeakWindow.end, timeZone: .autoupdatingCurrent)
+        content.body = "DeepSeek off-peak rates apply until \(end) local."
+        let request = UNNotificationRequest(identifier: "off-peak-started", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error {
+                NSLog("PeakSeek: could not post off-peak notification: \(error)")
+            }
+        }
     }
 
     /// Ticks on whole wall-clock minutes. Status changes land on whole UTC hours,
@@ -117,6 +184,17 @@ struct DetailsView: View {
             }
 
             Divider()
+
+            if model.isBundled {
+                Toggle("Launch at login", isOn: $model.launchAtLogin)
+                Toggle("Notify when off-peak starts", isOn: $model.notifyOffPeak)
+                if let message = model.settingsMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Divider()
+            }
 
             HStack {
                 Button("Refresh") {
