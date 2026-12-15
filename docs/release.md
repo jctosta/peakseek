@@ -20,6 +20,37 @@ flowchart LR
     J --> K[copy cask to homebrew-peakseek tap]
 ```
 
+## Release checklist
+
+Copy this list into the release PR or a scratch note and tick it off. `X.Y.Z` is the new version.
+
+Before building:
+
+- [ ] `main` is clean and the latest CI run is green: `git status`, `gh run list --limit 1`.
+- [ ] The rule on DeepSeek's [pricing page](https://api-docs.deepseek.com/quick_start/pricing) still says 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays. If it changed, update `PeakSeekEngine` and the README first.
+- [ ] Holiday data covers next year. The State Council publishes it around November: `./scripts/update-holidays.sh <next year>`, then commit.
+- [ ] The Developer ID certificate is still valid: `security find-identity -v -p codesigning`.
+
+Build and notarize:
+
+- [ ] `CODESIGN_IDENTITY="Developer ID Application: <name> (<TEAMID>)" NOTARY_PROFILE=peakseek-notary ./scripts/release.sh X.Y.Z`
+- [ ] The output shows `status: Accepted` and `source=Notarized Developer ID`.
+- [ ] `syspolicy_check distribution build/PeakSeek.app` reports the app is ready for distribution.
+- [ ] `build/PeakSeek.app/Contents/MacOS/peakseek --version` prints `peakseek X.Y.Z`.
+
+Publish:
+
+- [ ] Commit the cask change (`homebrew/Casks/peakseek.rb`) as "Release X.Y.Z" and push.
+- [ ] `gh release create vX.Y.Z build/PeakSeek-X.Y.Z.zip --title "PeakSeek X.Y.Z" --generate-notes`
+- [ ] The uploaded zip matches the cask: `gh release download vX.Y.Z -D "$(mktemp -d)"`, then compare `shasum -a 256` with the cask's `sha256`.
+- [ ] Copy `homebrew/Casks/peakseek.rb` to `Casks/peakseek.rb` in the `jctosta/homebrew-peakseek` tap, commit as "Update PeakSeek to X.Y.Z" and push.
+
+Verify as a user:
+
+- [ ] `brew update && brew audit --cask --strict jctosta/peakseek/peakseek` passes.
+- [ ] `brew upgrade --cask peakseek` (or `brew install --cask jctosta/peakseek/peakseek`) works, and `peakseek --version` prints `X.Y.Z`.
+- [ ] The installed app opens without a Gatekeeper warning beyond the usual first-launch confirmation, and the menu bar icon matches the current status.
+
 ## Prerequisites
 
 - macOS with Xcode Command Line Tools (SwiftPM, `codesign`, `ditto`, `xcrun`, `spctl`).
