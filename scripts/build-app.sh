@@ -54,6 +54,12 @@ contents_dir="${app_dir}/Contents"
 macos_dir="${contents_dir}/MacOS"
 resources_dir="${contents_dir}/Resources"
 
+# Start from an empty bundle so an old signature, stapled ticket or removed
+# resource never leaks into this build. The old bundle is moved to a temp dir.
+if [ -e "${app_dir}" ]; then
+    mv "${app_dir}" "$(mktemp -d)/"
+fi
+
 mkdir -p "${macos_dir}" "${resources_dir}"
 cp "${app_source_dir}/PeakSeekApp" "${macos_dir}/PeakSeekApp"
 cp "${app_source_dir}/peakseek" "${macos_dir}/peakseek"
@@ -75,7 +81,7 @@ cat > "${contents_dir}/Info.plist" <<PLIST
     <key>CFBundleExecutable</key>
     <string>PeakSeekApp</string>
     <key>CFBundleIdentifier</key>
-    <string>com.carlos.peakseek</string>
+    <string>io.github.jctosta.peakseek</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>

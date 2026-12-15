@@ -11,4 +11,6 @@ cask "peakseek" do
 
   app "PeakSeek.app"
   binary "#{appdir}/PeakSeek.app/Contents/MacOS/peakseek", target: "peakseek"
+
+  uninstall quit: "io.github.jctosta.peakseek"
 end

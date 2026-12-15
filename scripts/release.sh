@@ -25,6 +25,8 @@ repo_dir="$(cd "${script_dir}/.." && pwd)"
 version="$1"
 version="${version#v}"
 
+(cd "${repo_dir}" && swift test)
+
 VERSION="${version}" UNIVERSAL="${UNIVERSAL:-1}" "${script_dir}/build-app.sh"
 
 app_dir="${repo_dir}/build/PeakSeek.app"
