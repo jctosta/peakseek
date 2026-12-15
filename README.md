@@ -1,5 +1,7 @@
 # PeakSeek
 
+[![CI](https://github.com/jctosta/peakseek/actions/workflows/ci.yml/badge.svg)](https://github.com/jctosta/peakseek/actions/workflows/ci.yml)
+
 Small macOS utility that reports whether DeepSeek API pricing is currently in peak or off-peak hours, and how long until the next change.
 
 Peak hours are 01:00-04:00 and 06:00-10:00 UTC, Monday through Friday, excluding Chinese public holidays. All other hours are off-peak, including weekends and Chinese public holidays in full. Weekends are treated literally as off-peak, even when China designates a make-up workday (调休).
@@ -18,6 +20,8 @@ swift run peakseek --json
 # {"next_change_local":"2026-12-15T01:00:00-03:00", ...}
 ```
 
+`peakseek --version` prints the installed version.
+
 Exit code is `0` for off-peak and `1` for peak. Missing holiday data for a year falls back to the plain Monday-Friday rule and emits a warning on stderr (and in the JSON `warning` field).
 
 ## Menu bar app
@@ -27,7 +31,14 @@ Exit code is `0` for off-peak and `1` for peak. Missing holiday data for a year 
 open build/PeakSeek.app
 ```
 
-The menu bar icon shows a flame during peak hours and a moon during off-peak. Clicking it opens a popover with the current status, countdown to the next change, the off-peak window, any holiday note or warning, Refresh and Quit.
+The menu bar icon shows a solid disc with an exclamation mark during peak hours and a ring with a thumbs-up during off-peak. Clicking it opens a popover with the current status, countdown to the next change, the off-peak window, any holiday note or warning, Refresh and Quit.
+
+The popover also has two toggles:
+
+- **Launch at login** starts PeakSeek when you log in.
+- **Notify when off-peak starts** posts a macOS notification when the status changes from peak to off-peak.
+
+The app icon is a 24-hour UTC dial with the peak windows in orange. `scripts/make-icon.swift` draws it, and `build-app.sh` runs that script on every build.
 
 ## Distribution (Homebrew cask)
 
